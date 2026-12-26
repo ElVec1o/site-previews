@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive,nosnippet"><meta name="referrer" content="no-referrer">
+<title>Private page</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box;font:17px/1.5 system-ui,sans-serif;background:#f3f5f3;color:#16241f}main{max-width:380px}h1{font-size:1.5rem;line-height:1.2;margin:0 0 8px}p{margin:0 0 16px}button{font:inherit;font-weight:600;min-height:48px;padding:0 20px;border:0;border-radius:8px;background:#17614f;color:#fff;cursor:pointer}:focus-visible{outline:3px solid #e0a100;outline-offset:2px}[hidden]{display:none}</style>
+</head>
+<body><main><h1 id="h" role="status">Opening</h1><p id="t">One moment.</p><button id="b" hidden>Try again</button></main>
+<script>
+(async () => {
+  const say = (h, t, b) => { document.querySelector('#h').textContent = h; document.querySelector('#t').textContent = t; document.querySelector('#b').hidden = !b; };
+  document.querySelector('#b').onclick = () => location.reload(); addEventListener('hashchange', () => location.reload());
+  const m = location.hash.slice(1).match(/^([\w-]{22})(\/[\w\/-]*)?$/); let k = m && m[1];
+  try { k ? localStorage.setItem('door', k) : k = localStorage.getItem('door'); } catch (_) { }
+  if (!k) return say('This page is private', 'Ask for the full link. It is longer than this one.');
+  const to = (m && m[2]) || location.pathname.replace(/^\/[^/]+/, '') || '/', un = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '')), c => c.charCodeAt(0));
+  let url;
+  try {
+    const r = await fetch('https://api.github.com/repos/ElVec1o/site-previews/contents/door.json?ref=door', { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } }); if (!r.ok) throw 0;
+    const d = un((await r.json()).d), key = await crypto.subtle.importKey('raw', un(k), 'AES-GCM', false, ['decrypt']);
+    try { url = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12))); } catch (_) { try { localStorage.removeItem('door'); } catch (_) { } return say('This link no longer works', 'Ask for a new one.'); }
+    if (!/^https:\/\/[\w.-]+$/.test(url)) throw 0;
+    const up = await fetch(url + '/~up', { cache: 'no-store', headers: { 'ngrok-skip-browser-warning': '1' }, signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined }); if (up.status !== 204) throw 0;
+  } catch (_) { return say('Closed right now', 'The site is only open at certain times. Try again later, or ask for it to be opened.', true); }
+  location.replace(url + to);
+})();
+</script></body>
+</html>
