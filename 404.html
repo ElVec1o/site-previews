@@ -16,13 +16,16 @@
   const to = (m && m[2]) || location.pathname.replace(/^\/[^/]+/, '') || '/', un = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '')), c => c.charCodeAt(0));
   const wait = ms => new Promise(r => setTimeout(r, ms)), limit = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
   // A slow line gets up to about three minutes. "Closed" is only said when the address answers quickly, six times, that nothing is there.
-  const began = Date.now(); let url, open = false, found = false, over = false, no = 0, patience = 20000;
+  const began = Date.now(); let url, open = false, found = false, over = false, no = 0, patience = 20000, backup = false, refused = false;
   const still = () => over || say('Opening', 'This is taking longer than usual. Still trying, for up to three minutes.'); setTimeout(still, 8000);
   while (!open && no < 6 && Date.now() - began < 150000) {
     const t = Date.now();
     try {
       if (!url) {
-        const r = await fetch('https://api.github.com/repos/ElVec1o/site-previews/contents/door.json?ref=door', { cache: 'no-store', signal: limit(patience), headers: { Accept: 'application/vnd.github.raw+json' } }); if (!r.ok) throw 0;
+        let r = await fetch('https://api.github.com/repos/ElVec1o/site-previews/contents/door.json?ref=door', { cache: 'no-store', signal: limit(patience), headers: { Accept: 'application/vnd.github.raw+json' } }).catch(e => { if (e.name === 'AbortError') throw e; return { ok: false }; });
+        // GitHub answers about 60 of these an hour per internet connection. After that, use its second copy, which can be five minutes old.
+        refused = r.status === 403 || r.status === 429; backup = !r.ok;
+        if (backup) r = await fetch('https://raw.githubusercontent.com/ElVec1o/site-previews/door/door.json', { cache: 'no-store', signal: limit(patience) }); if (!r.ok) throw 0;
         const d = un((await r.json()).d), key = await crypto.subtle.importKey('raw', un(k), 'AES-GCM', false, ['decrypt']); let u;
         try { u = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, key, d.slice(12))); } catch (_) { over = true; try { localStorage.removeItem('door'); } catch (_) { } return say('This link no longer works', 'Ask for a new one.'); }
         if (!/^https:\/\/[\w.-]+$/.test(u)) throw 0;
@@ -35,6 +38,8 @@
     }
   }
   over = true;
+  if (!open && found && no > 5 && backup) return say('Not answering right now', 'The site may be closed, or its address has just changed. Try again in five minutes.', true);
+  if (!open && !found && refused) return say('Too many visits', 'This page was opened too often from your internet connection. Try again in an hour, or use another connection.', true);
   if (!open) return found && no > 5 ? say('Closed right now', 'The site is only open at certain times. Try again later, or ask for it to be opened.', true) : say('Could not connect', 'The internet connection is too slow or not working right now. Try again in a few minutes.', true);
   location.replace(url + to);
 })();
